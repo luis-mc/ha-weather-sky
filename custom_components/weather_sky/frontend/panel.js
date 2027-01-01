@@ -3,12 +3,12 @@
 import { sky } from './sky.js';
 
 const NAMES = {
-  sunny: 'Sunny', 'clear-night': 'Clear night', partlycloudy: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog',
+  sunny: 'Clear', 'clear-night': 'Clear', partlycloudy: 'Partly cloudy', cloudy: 'Cloudy', fog: 'Fog',
   rainy: 'Rain', pouring: 'Pouring', lightning: 'Lightning', 'lightning-rainy': 'Thunderstorm', snowy: 'Snow',
   'snowy-rainy': 'Sleet', hail: 'Hail', windy: 'Windy', 'windy-variant': 'Windy and cloudy', exceptional: 'Severe weather',
 };
 const DRAWS = {
-  sunny: 'Sun, clear sky', 'clear-night': 'Stars, and the moon when it is up', partlycloudy: 'A few clouds', cloudy: 'Overcast',
+  sunny: 'Sun by day, stars and moon by night', 'clear-night': 'Sun by day, stars and moon by night', partlycloudy: 'A few clouds', cloudy: 'Overcast',
   fog: 'Drifting bands of fog', rainy: 'Clouds and rain', pouring: 'Heavy, slanted rain', lightning: 'Clouds and strikes',
   'lightning-rainy': 'Strikes and rain', snowy: 'Falling snow', 'snowy-rainy': 'Rain and snow together', hail: 'Hailstones',
   windy: 'Gusts and leaves', 'windy-variant': 'Gusts, leaves and fast clouds', exceptional: 'A warning glow',
@@ -217,7 +217,7 @@ class WeatherSkyPanel extends HTMLElement {
     const play = main.querySelector('.action');
     const speed = main.querySelector('.speed');
     const grid = main.querySelector('.grid');
-    // Every condition Home Assistant can report. Sunny and clear night are one card: the hour tells which.
+    // Every condition Home Assistant can report. Home Assistant reports clear as sunny by day and clear-night after dark: one card.
     const cards = Object.keys(NAMES).filter((state) => state !== 'clear-night').map((state) => {
       const card = document.createElement('div');
       card.className = 'view';

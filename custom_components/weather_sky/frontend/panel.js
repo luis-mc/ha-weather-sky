@@ -121,10 +121,12 @@ class WeatherSkyPanel extends HTMLElement {
       .view { position: relative; overflow: hidden; border-radius: var(--ha-card-border-radius, 12px); height: 360px; background: #101c30; }
       .caption { position: absolute; left: 12px; right: 12px; bottom: 10px; color: #fff; text-shadow: 0 1px 4px #000; font-size: 15px; }
       .caption b { display: block; font-size: 20px; font-weight: 600; }
-      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-      .grid .view { height: 190px; border: 0; padding: 0; text-align: left; cursor: pointer; content-visibility: auto; contain-intrinsic-size: 230px 190px; }
-      .grid .caption b { font-size: 16px; }
-      .grid .caption { font-size: 13px; }
+      /* The controls stay in reach while the cards scroll. */
+      .bar { position: sticky; top: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px)); z-index: 3; background: var(--card-background-color); }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+      .grid .view { height: 150px; content-visibility: auto; contain-intrinsic-size: 150px 150px; }
+      .grid .caption { left: 8px; right: 8px; bottom: 6px; font-size: 12px; line-height: 1.3; }
+      .grid .caption b { font-size: 15px; }
       .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
       .controls input[type=range] { flex: 1 0 100%; min-width: 200px; accent-color: var(--primary-color); }
       .controls select, .controls input[type=date], .action { background: var(--secondary-background-color); border: 1px solid var(--divider-color); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
@@ -137,9 +139,7 @@ class WeatherSkyPanel extends HTMLElement {
     this.shadowRoot.querySelector('ha-menu-button').narrow = this._narrow;
     this.shadowRoot.addEventListener('click', (e) => {
       const tab = e.target.closest('button[data-tab]');
-      if (tab) { this._open(tab.dataset.tab); return; }
-      const sample = e.target.closest('[data-sample]');
-      if (sample) this._try?.(sample.dataset.sample);
+      if (tab) this._open(tab.dataset.tab);
     });
     this._listen();
     this._open('now');
@@ -205,38 +205,43 @@ class WeatherSkyPanel extends HTMLElement {
 
   _sim(main) {
     const now = new Date();
-    const pick = 'partlycloudy';
-    main.innerHTML = `<div class="view"><div class="caption"></div></div>
-      <div class="box"><div class="controls">
+    main.innerHTML = `<div class="box bar"><div class="controls">
         <input type="date" aria-label="Day" value="${today()}">
-        <select aria-label="Weather">${Object.entries(NAMES).map(([s, n]) => `<option value="${s}" ${s === pick ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <button class="action">Play the day</button>
         <select class="speed" aria-label="Playing speed"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option></select>
         <input type="range" aria-label="Time of day" min="0" max="1439" step="5" value="${now.getHours() * 60 + now.getMinutes()}">
       </div><div class="muted"></div></div>
-      <div class="muted">Every condition Home Assistant can report. Tap one to try it above.</div><div class="grid"></div>`;
-    this._samples(main.querySelector('.grid'));
+      <div class="grid"></div>`;
     const date = main.querySelector('input[type=date]');
     const range = main.querySelector('input[type=range]');
-    const select = main.querySelector('select');
     const play = main.querySelector('.action');
     const speed = main.querySelector('.speed');
-    let el;
+    const grid = main.querySelector('.grid');
+    // Every condition Home Assistant can report. Sunny and clear night are one card: the hour tells which.
+    const cards = Object.keys(NAMES).filter((state) => state !== 'clear-night').map((state) => {
+      const card = document.createElement('div');
+      card.className = 'view';
+      card.dataset.sample = state;
+      card.innerHTML = '<div class="caption"><b></b><span></span></div>';
+      grid.append(card);
+      return { state, card };
+    });
     const draw = () => {
       const day = date.value || today();
       const time = moment(day, Number(range.value));
-      if (!el) { el = scene(this._hass, select.value, time); main.querySelector('.view').prepend(el); } else show(el, this._hass, select.value, time);
-      const { sun, moon } = el.info;
-      main.querySelector('.caption').innerHTML = `<b>${clock(time)} · ${NAMES[select.value]}</b>Sun ${Math.abs(Math.round(sun.alt))}° ${sun.alt > 0 ? 'up' : 'down'} · moon ${Math.round(moon.lit * 100)} % lit`;
+      const { latitude, longitude } = this._hass.config;
+      const { sun, moon } = sky(time, latitude ?? 45, longitude ?? 0);
+      for (const c of cards) {
+        const state = c.state === 'sunny' && sun.alt < -6 ? 'clear-night' : c.state;
+        if (!c.el) { c.el = scene(this._hass, state, time); c.card.prepend(c.el); } else show(c.el, this._hass, state, time);
+        c.card.querySelector('b').textContent = NAMES[state];
+        c.card.querySelector('span').textContent = DRAWS[state];
+      }
       const t = horizonTimes(this._hass, day);
-      main.querySelector('.box .muted').textContent = `Sunrise ${t.rise ? clock(t.rise) : 'none'} · sunset ${t.set ? clock(t.set) : 'none'}, at your home's location.`;
+      main.querySelector('.box .muted').textContent = `${clock(time)} · sun ${Math.abs(Math.round(sun.alt))}° ${sun.alt > 0 ? 'up' : 'down'} · moon ${Math.round(moon.lit * 100)} % lit · sunrise ${t.rise ? clock(t.rise) : 'none'} · sunset ${t.set ? clock(t.set) : 'none'}`;
     };
     range.addEventListener('input', () => { this._stop(); draw(); });
     date.addEventListener('change', draw);
-    // Sunny and clear night are the same sky at different hours: go to an hour that shows which is which.
-    const pickHour = () => { const hour = { sunny: 13, 'clear-night': 23 }[select.value]; if (hour) { this._stop(); range.value = hour * 60; } draw(); };
-    select.addEventListener('change', pickHour);
-    this._try = (state) => { select.value = state; pickHour(); main.querySelector('.view').scrollIntoView({ behavior: 'smooth' }); };
     play.addEventListener('click', () => {
       if (this._timer) { this._stop(); return; }
       play.textContent = 'Pause';
@@ -250,17 +255,6 @@ class WeatherSkyPanel extends HTMLElement {
     clearInterval(this._timer);
     this._timer = null;
     if (this._play) this._play.textContent = 'Play the day';
-  }
-
-  _samples(grid) {
-    for (const [state, title] of Object.entries(NAMES)) {
-      const tile = document.createElement('button');
-      tile.className = 'view';
-      tile.dataset.sample = state;
-      tile.innerHTML = `<div class="caption"><b>${title}</b>${DRAWS[state]}</div>`;
-      tile.prepend(scene(this._hass, state, moment(today(), (state === 'clear-night' ? 23 : 13) * 60)));
-      grid.append(tile);
-    }
   }
 
   _sources() {

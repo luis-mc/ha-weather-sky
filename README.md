@@ -13,8 +13,8 @@ where they stand over your home, from dawn through night.
 - **Works with your theme.** One slider sets how strongly the sky shows through.
 - **A matching look, if you want it.** The included Weather Sky theme has see-through cards made for the
   sky. Take it or keep yours, and turn it off at any time.
-- **Its own page.** See what the sky shows now and why, browse every weather, and play a whole day of any
-  date in the simulator.
+- **Its own page.** See what the sky shows now and why, and watch every weather side by side through a
+  whole day of any date in the simulator.
 - **Set up in a minute.** Pick the weather, done. No YAML.
 - **Considerate.** The animation stops when a device asks for reduced motion.
 

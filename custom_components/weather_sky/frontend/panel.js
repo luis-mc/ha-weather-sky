@@ -8,7 +8,7 @@ const NAMES = {
   'snowy-rainy': 'Sleet', hail: 'Hail', windy: 'Windy', 'windy-variant': 'Windy and cloudy', exceptional: 'Severe weather',
 };
 const DRAWS = {
-  sunny: 'Sun, clear sky', 'clear-night': 'Moon and stars', partlycloudy: 'A few clouds', cloudy: 'Overcast',
+  sunny: 'Sun, clear sky', 'clear-night': 'Stars, and the moon when it is up', partlycloudy: 'A few clouds', cloudy: 'Overcast',
   fog: 'Drifting bands of fog', rainy: 'Clouds and rain', pouring: 'Heavy, slanted rain', lightning: 'Clouds and strikes',
   'lightning-rainy': 'Strikes and rain', snowy: 'Falling snow', 'snowy-rainy': 'Rain and snow together', hail: 'Hailstones',
   windy: 'Gusts and leaves', 'windy-variant': 'Gusts, leaves and fast clouds', exceptional: 'A warning glow',
@@ -103,7 +103,7 @@ class WeatherSkyPanel extends HTMLElement {
       .grid .caption b { font-size: 16px; }
       .grid .caption { font-size: 13px; }
       .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-      .controls input[type=range] { flex: 1; min-width: 200px; accent-color: var(--primary-color); }
+      .controls input[type=range] { flex: 1 0 100%; min-width: 200px; accent-color: var(--primary-color); }
       .controls select, .controls input[type=date], .action { background: var(--secondary-background-color); border: 1px solid var(--divider-color); border-radius: 8px; padding: 8px 12px; cursor: pointer; }
       .action:disabled { opacity: .5; cursor: default; }
       dl { display: grid; grid-template-columns: minmax(110px, 30%) 1fr; gap: 6px 12px; margin: 0; }
@@ -168,7 +168,7 @@ class WeatherSkyPanel extends HTMLElement {
       ['Wind', value(a.wind_speed, a.wind_speed_unit)],
       ['Humidity', value(a.humidity, '%')],
       ['Forecast by', a.attribution],
-      ['Sun', `${Math.round(sun.alt)}° ${sun.alt > 0 ? 'above' : 'below'} the horizon`],
+      ['Sun', `${Math.abs(Math.round(sun.alt))}° ${sun.alt > 0 ? 'above' : 'below'} the horizon`],
       ['Moon', `${Math.round(moon.lit * 100)} % lit, ${moon.waxing ? 'growing' : 'shrinking'}, ${moon.alt > 0 ? 'up' : 'below the horizon'}`],
       ['Sky strength', `${this._settings.strength} %`],
       ['Theme', `Default: ${theme === 'default' ? 'Home Assistant' : theme}${mine ? ` · this device: ${mine}` : ''}`],
@@ -201,7 +201,7 @@ class WeatherSkyPanel extends HTMLElement {
       const time = moment(day, Number(range.value));
       if (!el) { el = scene(this._hass, select.value, time); main.querySelector('.view').prepend(el); } else show(el, this._hass, select.value, time);
       const { sun, moon } = el.info;
-      main.querySelector('.caption').innerHTML = `<b>${clock(time)} · ${NAMES[select.value]}</b>Sun ${Math.round(sun.alt)}° · moon ${Math.round(moon.lit * 100)} % lit`;
+      main.querySelector('.caption').innerHTML = `<b>${clock(time)} · ${NAMES[select.value]}</b>Sun ${Math.abs(Math.round(sun.alt))}° ${sun.alt > 0 ? 'up' : 'down'} · moon ${Math.round(moon.lit * 100)} % lit`;
       const t = horizonTimes(this._hass, day);
       main.querySelector('.box .muted').textContent = `Sunrise ${t.rise ? clock(t.rise) : 'none'} · sunset ${t.set ? clock(t.set) : 'none'}, at your home's location.`;
     };

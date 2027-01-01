@@ -11,7 +11,7 @@ const DRAWS = {
   sunny: 'Sun by day, stars and moon by night', 'clear-night': 'Sun by day, stars and moon by night', partlycloudy: 'A few clouds', cloudy: 'Overcast',
   fog: 'Drifting bands of fog', rainy: 'Clouds and rain', pouring: 'Heavy, slanted rain', lightning: 'Clouds and strikes',
   'lightning-rainy': 'Strikes and rain', snowy: 'Falling snow', 'snowy-rainy': 'Rain and snow together', hail: 'Hailstones',
-  windy: 'Gusts and leaves', 'windy-variant': 'Gusts, leaves and fast clouds', exceptional: 'A warning glow',
+  windy: 'Gusts and leaves', 'windy-variant': 'Gusts, leaves and fast clouds', exceptional: 'Red sky and a pulsing warning',
 };
 // Label and unit of the attributes a weather entity can carry; any other is listed under its own name.
 const ATTRIBUTES = {

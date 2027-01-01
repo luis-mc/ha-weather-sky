@@ -84,7 +84,7 @@ function colours(alt, morning, state, cover) {
     let c = mix(clear, [grey * 0.92, grey * 1.0, grey * 1.1], cover);
     if (state === 'fog' || state === 'snowy') c = mix(c, [108, 124, 146], 0.3 * day);
     c = mix(c, [6, 9, 18], 0.22 * cover * day); // overcast days stay dim enough to read over
-    return mix(c, [6, 9, 18], dark);
+    return state === 'exceptional' ? mix(c, [96, 14, 16], 0.6) : mix(c, [6, 9, 18], dark);
   });
 }
 
@@ -141,7 +141,7 @@ const FX = {
   wind: (count) => many(count, () => bit(`left:-40%;top:${rnd(2, 96).toFixed(0)}%;width:${rnd(14, 30).toFixed(0)}%;height:2px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55));${run('gust', rnd(1.6, 3.4), 'ease-in')}`)),
   leaves: () => many(10, () => bit(`left:-24px;top:${rnd(8, 90).toFixed(0)}%;width:13px;height:8px;border-radius:12px 0;background:${['#e0a04a', '#c9d36a', '#d9774a'][Math.floor(rnd(0, 3))]};${run('leaf', rnd(5, 9))}`)),
   bolt: () => strike(24, 9, 0) + strike(68, 13, 3.6) + strike(46, 17, 7.8, true),
-  warn: () => bit('inset:0;background:radial-gradient(circle at 30% 20%,rgba(255,150,60,.45),transparent 55%);animation:glow 3s ease-in-out infinite'),
+  warn: () => bit('inset:0;box-shadow:inset 0 0 90px 30px rgba(255,40,20,.85);background:radial-gradient(circle at 50% 35%,rgba(255,60,30,.6),rgba(200,10,10,.25) 55%,transparent 80%);animation:alarm 1.6s ease-in-out infinite'),
 };
 /* Lightning: a jagged channel (midpoint displacement) with thinner forks, so no two strikes look alike. */
 function jag(x1, y1, x2, y2, spread) {
@@ -193,7 +193,8 @@ function effects(state, { wind, clouds, haze }) {
       case 'hail': return cloudy(9, 0.34) + FX.hail(60, wind);
       case 'windy': return dry(0, 0.55, 0.35) + FX.wind(22) + FX.leaves();
       case 'windy-variant': return dry(14, 0.55, 0.35) + FX.wind(16) + FX.leaves();
-      case 'exceptional': return FX.warn();
+      // Dark red clouds racing under the warning.
+      case 'exceptional': return `<i style="inset:0;--cloud:rgb(120,38,34)">${cloudy(12, 0.8, 0.3)}</i>` + FX.warn();
       default: return '';
     }
   };
@@ -211,7 +212,7 @@ const FX_CSS = `
 @keyframes snow{33%{translate:calc(24px + var(--x,0px) * .33) 320px}66%{translate:calc(var(--x,0px) * .66 - 18px) 640px}to{translate:calc(12px + var(--x,0px)) 960px}}
 @keyframes sail{to{translate:155cqw 0}}
 @keyframes twinkle{50%{opacity:.15}}
-@keyframes glow{50%{scale:1.12;opacity:.7}}
+@keyframes alarm{50%{opacity:.2}}
 @keyframes spin{to{rotate:360deg}}
 @keyframes drift{to{translate:22cqw 0}}
 @keyframes gust{to{translate:450cqw 0}}

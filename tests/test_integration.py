@@ -1,0 +1,62 @@
+"""Setup and what the pages are told."""
+
+from homeassistant.components.frontend import DATA_DEFAULT_THEME, DATA_THEMES
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.setup import async_setup_component
+
+
+async def _add(hass, **answers):
+    assert await async_setup_component(hass, "frontend", {})
+    hass.states.async_set("weather.other", "sunny")
+    hass.states.async_set("weather.home", "rainy")
+    flow = await hass.config_entries.flow.async_init("weather_sky", context={"source": "user"})
+    assert flow["type"] is FlowResultType.FORM
+    done = await hass.config_entries.flow.async_configure(flow["flow_id"], answers)
+    await hass.async_block_till_done()
+    return done["result"]
+
+
+async def test_pages_get_the_settings_and_every_change(hass, hass_ws_client):
+    entry = await _add(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "weather_sky/subscribe"})
+    assert (await client.receive_json())["success"]
+    assert (await client.receive_json())["event"] == {"entity": "weather.home", "strength": 70}
+
+    form = await hass.config_entries.options.async_init(entry.entry_id)
+    await hass.config_entries.options.async_configure(
+        form["flow_id"], {"weather": "weather.other", "strength": 35, "theme": False}
+    )
+    assert (await client.receive_json())["event"] == {"entity": "weather.other", "strength": 35}
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert (await client.receive_json())["event"]["strength"] == 0
+
+
+async def test_no_weather_no_sky(hass):
+    assert await async_setup_component(hass, "http", {})
+    flow = await hass.config_entries.flow.async_init("weather_sky", context={"source": "user"})
+    assert flow["type"] is FlowResultType.ABORT
+
+
+async def test_the_theme_is_listed_and_used_only_if_asked(hass):
+    entry = await _add(hass)
+    assert "Weather Sky" in hass.data[DATA_THEMES]
+    assert hass.data[DATA_DEFAULT_THEME] == "default"
+
+    for wanted, expected in ((True, "Weather Sky"), (False, "default")):
+        form = await hass.config_entries.options.async_init(entry.entry_id)
+        await hass.config_entries.options.async_configure(
+            form["flow_id"], {"weather": "weather.home", "strength": 70, "theme": wanted}
+        )
+        await hass.async_block_till_done()
+        assert hass.data[DATA_DEFAULT_THEME] == expected
+
+
+async def test_removing_gives_the_previous_theme_back(hass):
+    entry = await _add(hass, theme=True)
+    assert hass.data[DATA_DEFAULT_THEME] == "Weather Sky"
+    await hass.config_entries.async_remove(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.data[DATA_DEFAULT_THEME] == "default"
+    assert "Weather Sky" not in hass.data[DATA_THEMES]

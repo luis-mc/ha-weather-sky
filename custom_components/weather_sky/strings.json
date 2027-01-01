@@ -1,0 +1,39 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Weather Sky",
+        "data": {
+          "weather": "Weather",
+          "strength": "Sky strength",
+          "theme": "Use the Weather Sky theme"
+        },
+        "data_description": {
+          "weather": "The sky shows this entity's current weather.",
+          "strength": "100 %: the sky covers your theme's background. Lower: your background shows through. 0 %: no sky.",
+          "theme": "See-through dark cards and white text, made for the sky, set as the default theme. Turning it off brings your previous default back. Devices with a theme picked in their profile keep it."
+        }
+      }
+    },
+    "abort": {
+      "no_weather": "Add a weather integration first, then set up Weather Sky."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Weather Sky",
+        "data": {
+          "weather": "Weather",
+          "strength": "Sky strength",
+          "theme": "Use the Weather Sky theme"
+        },
+        "data_description": {
+          "weather": "The sky shows this entity's current weather.",
+          "strength": "100 %: the sky covers your theme's background. Lower: your background shows through. 0 %: no sky.",
+          "theme": "See-through dark cards and white text, made for the sky, set as the default theme. Turning it off brings your previous default back. Devices with a theme picked in their profile keep it."
+        }
+      }
+    }
+  }
+}

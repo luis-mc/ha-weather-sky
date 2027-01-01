@@ -233,8 +233,10 @@ class WeatherSkyPanel extends HTMLElement {
     };
     range.addEventListener('input', () => { this._stop(); draw(); });
     date.addEventListener('change', draw);
-    select.addEventListener('change', draw);
-    this._try = (state) => { select.value = state; draw(); main.querySelector('.view').scrollIntoView({ behavior: 'smooth' }); };
+    // Sunny and clear night are the same sky at different hours: go to an hour that shows which is which.
+    const pickHour = () => { const hour = { sunny: 13, 'clear-night': 23 }[select.value]; if (hour) { this._stop(); range.value = hour * 60; } draw(); };
+    select.addEventListener('change', pickHour);
+    this._try = (state) => { select.value = state; pickHour(); main.querySelector('.view').scrollIntoView({ behavior: 'smooth' }); };
     play.addEventListener('click', () => {
       if (this._timer) { this._stop(); return; }
       play.textContent = 'Pause';

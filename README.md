@@ -20,7 +20,7 @@ where they stand over your home, from dawn through night.
 
 Two steps. Both buttons need [HACS](https://hacs.xyz).
 
-**1. Download.** Press the button, download **Weather Sky**, then restart Home Assistant.
+**1. Download.** Press the button, download **Weather Sky**. No restart is needed the first time.
 
 [![Open your Home Assistant and add Weather Sky to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=luis-mc&repository=ha-weather-sky&category=integration)
 

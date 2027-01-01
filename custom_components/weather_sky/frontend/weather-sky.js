@@ -2,6 +2,7 @@
 // and below everything else. It stays while you move between pages, so there is nothing to look for.
 import './sky.js';
 
+const VERSION = '0.3.1';
 const NO_PAGE_BACKGROUND = 'partial-panel-resolver::before{display:none!important}';
 
 const layer = document.createElement('div');
@@ -26,7 +27,8 @@ function backgrounds(app) {
   const panels = main?.shadowRoot?.querySelector('partial-panel-resolver');
   if (!panels) return;
   const set = (element, name) => (on() ? element.style.setProperty(name, 'transparent') : element.style.removeProperty(name));
-  if (on()) main.shadowRoot.append(clear);
+  // Only when missing: appending again would wake the observer that calls this.
+  if (on()) { if (clear.parentNode !== main.shadowRoot) main.shadowRoot.append(clear); }
   else clear.remove();
   set(main, '--lovelace-background');
   for (const panel of panels.children) {
@@ -53,9 +55,8 @@ async function watchPages(app, seen) {
   seen.add(main);
   await customElements.whenDefined('home-assistant-main');
   await main.updateComplete;
-  const panels = main.shadowRoot.querySelector('partial-panel-resolver');
-  if (!panels) return;
-  new MutationObserver(() => backgrounds(app)).observe(panels, { childList: true });
+  // Whenever Home Assistant adds a page, or builds its frame late (slow phones), clear it again.
+  new MutationObserver(() => backgrounds(app)).observe(main.shadowRoot, { childList: true, subtree: true });
   backgrounds(app);
 }
 
@@ -68,6 +69,9 @@ async function start() {
   const seen = new WeakSet();
   new MutationObserver(() => watchPages(app, seen)).observe(app.shadowRoot, { childList: true });
   watchPages(app, seen);
+
+  window.addEventListener('location-changed', () => backgrounds(app));
+  window.addEventListener('pageshow', () => draw(app));
 
   home = await conn.sendMessagePromise({ type: 'get_config' });
   let watched = '';
@@ -94,6 +98,6 @@ async function start() {
 }
 
 if (!window.weatherSky) {
-  window.weatherSky = true;
+  window.weatherSky = { version: VERSION };
   start();
 }

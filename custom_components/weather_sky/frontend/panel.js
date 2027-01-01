@@ -46,6 +46,28 @@ function horizonTimes(hass, date) {
   return found;
 }
 
+// What this device really shows: for the "Sky here" line, when a phone differs from a computer.
+function skyHere() {
+  const painted = [];
+  const queue = [document.querySelector('home-assistant')];
+  while (queue.length) {
+    const el = queue.shift();
+    if (el.id === 'weather-sky' || el.localName === 'weather-sky-bg') continue;
+    const box = el.getBoundingClientRect?.();
+    if (box && box.width >= innerWidth * 0.9 && box.height >= innerHeight * 0.6) {
+      for (const pseudo of [null, '::before']) {
+        const s = getComputedStyle(el, pseudo);
+        if (pseudo && (s.content === 'none' || s.content === 'normal' || s.display === 'none')) continue;
+        if (s.backgroundColor !== 'rgba(0, 0, 0, 0)' || s.backgroundImage !== 'none') painted.push(el.localName + (pseudo || ''));
+      }
+    }
+    if (el.shadowRoot) queue.push(...el.shadowRoot.children);
+    queue.push(...(el.children || []));
+  }
+  const running = window.weatherSky?.version || 'an older version (close and reopen the app)';
+  return `${running} · ${document.getElementById('weather-sky') ? 'sky in place' : 'no sky layer'} · ${painted.length ? `covered by ${[...new Set(painted)].join(', ')}` : 'nothing covering it'}`;
+}
+
 class WeatherSkyPanel extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
@@ -172,6 +194,7 @@ class WeatherSkyPanel extends HTMLElement {
       ['Moon', `${Math.round(moon.lit * 100)} % lit, ${moon.waxing ? 'growing' : 'shrinking'}, ${moon.alt > 0 ? 'up' : 'below the horizon'}`],
       ['Sky strength', `${this._settings.strength} %`],
       ['Theme', `Default: ${theme === 'default' ? 'Home Assistant' : theme}${mine ? ` · this device: ${mine}` : ''}`],
+      ['Sky here', skyHere()],
       ['Motion here', reduced ? '<span class="warn">Off: this device asks for reduced motion</span>' : 'Animations on', reduced],
     ];
     const html = rows.filter(([, v]) => v).map(([k, v, markup]) => `<dt>${k}</dt><dd>${markup !== undefined && String(v).startsWith('<span') ? v : esc(v)}</dd>`).join('');

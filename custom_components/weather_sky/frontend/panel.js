@@ -105,14 +105,14 @@ class WeatherSkyPanel extends HTMLElement {
     this.attachShadow({ mode: 'open' }).innerHTML = `<style>
       /* No background of its own: Home Assistant draws it, or the sky does. */
       :host { display: block; min-height: 100vh; color: var(--primary-text-color); }
-      header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: var(--header-height, 56px); padding: 0 12px; font-size: 20px; }
-      header span { flex: 1; white-space: nowrap; }
-      nav { display: flex; overflow-x: auto; max-width: 100%; }
+      /* The same top bar as a dashboard: menu button and tabs. */
+      header { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 4px; height: var(--header-height, 56px); padding: var(--safe-area-inset-top, 0px) 8px 0; background: var(--app-header-background-color, var(--primary-color)); color: var(--app-header-text-color, var(--text-primary-color)); border-bottom: var(--app-header-border-bottom, none); }
+      nav { display: flex; height: 100%; overflow-x: auto; }
+      nav button { white-space: nowrap; height: 100%; font: inherit; font-size: 14px; font-weight: 500; color: inherit; opacity: .8; background: none; border: 0; border-bottom: 2px solid transparent; padding: 2px 16px 0; cursor: pointer; }
+      nav button[aria-selected="true"] { opacity: 1; border-bottom-color: currentColor; }
       button, select, input { font: inherit; font-size: 15px; color: inherit; }
-      nav button { white-space: nowrap; background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 12px; cursor: pointer; }
-      nav button[aria-selected="true"] { border-bottom-color: var(--primary-color); font-weight: 600; }
-      main { padding: 12px; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
-      .box { border-radius: var(--ha-card-border-radius, 12px); background: var(--ha-card-background, var(--card-background-color)); padding: 14px 16px; }
+      main { padding: 8px; max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+      .box { border-radius: var(--ha-card-border-radius, 12px); background: var(--ha-card-background, var(--card-background-color)); padding: 14px 16px; border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color)); box-shadow: var(--ha-card-box-shadow, none); }
       h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
       p, li { line-height: 1.5; }
       .muted { color: var(--secondary-text-color); font-size: 14px; }
@@ -133,7 +133,7 @@ class WeatherSkyPanel extends HTMLElement {
       dt { color: var(--secondary-text-color); }
       dd { margin: 0; }
       label { display: block; margin: 14px 0 4px; font-weight: 500; }
-    </style><header><ha-menu-button></ha-menu-button><span>Weather Sky</span><nav>${tabs.map(([id, title]) => `<button data-tab="${id}">${title}</button>`).join('')}</nav></header><main></main>`;
+    </style><header><ha-menu-button></ha-menu-button><nav>${tabs.map(([id, title]) => `<button data-tab="${id}">${title}</button>`).join('')}</nav></header><main></main>`;
     this.shadowRoot.querySelector('ha-menu-button').narrow = this._narrow;
     this.shadowRoot.addEventListener('click', (e) => {
       const tab = e.target.closest('button[data-tab]');

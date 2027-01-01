@@ -198,7 +198,7 @@ function effects(state, { wind, clouds, haze }) {
     }
   };
   // Poor visibility also brings drifting bands, as in fog.
-  return scene() + gusts + (haze >= 0.5 && state !== 'fog' ? FX.fog() : '');
+  return scene() + gusts + (haze >= 0.8 && state !== 'fog' ? FX.fog() : '');
 }
 
 const FX_CSS = `
@@ -314,11 +314,11 @@ class WeatherSkyBg extends HTMLElement {
     const fx = $('fx');
     fx.style.setProperty('--cloud', css(cloudColour));
     fx.style.opacity = ((this.getAttribute('dim') || 0.6) * (1 - 0.35 * ramp(sun.alt, -8, 10))).toFixed(2);
-    const key = `${state} ${more.wind} ${more.clouds} ${more.haze >= 0.5}`;
+    const key = `${state} ${more.wind} ${more.clouds} ${more.haze >= 0.8}`;
     if (fx._key !== key) { fx._key = key; fx.innerHTML = SCENES[key] ||= effects(state, more); this._sync(); }
     fx.classList.toggle('mirror', more.mirror);
     // Poor visibility: a grey veil, darker at night.
-    Object.assign($('haze').style, { background: css(mix([52, 60, 78], [158, 168, 184], day)), opacity: Math.min(more.haze * 1.05, 0.94).toFixed(2) });
+    Object.assign($('haze').style, { background: css(mix([52, 60, 78], [158, 168, 184], day)), opacity: Math.min(more.haze * more.haze * 1.15, 0.94).toFixed(2) });
     this.info = { sun, moon, state };
   }
 }

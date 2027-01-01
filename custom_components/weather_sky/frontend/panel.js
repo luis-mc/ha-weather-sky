@@ -139,6 +139,8 @@ class WeatherSkyPanel extends HTMLElement {
       .box { border-radius: var(--ha-card-border-radius, 12px); background: var(--ha-card-background, var(--card-background-color)); padding: 14px 16px; border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--divider-color)); box-shadow: var(--ha-card-box-shadow, none); }
       h3 { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
       p, li { line-height: 1.5; }
+      .headline { padding: 10px 16px; }
+      .headline b { display: block; font-size: 20px; font-weight: 600; }
       .muted { color: var(--secondary-text-color); font-size: 14px; }
       .warn { color: var(--warning-color); }
       /* The sky is drawn for a dark backdrop: its own colours and white labels, in any theme. */
@@ -179,7 +181,7 @@ class WeatherSkyPanel extends HTMLElement {
   }
 
   _nowPage(main) {
-    main.innerHTML = '<div class="box"><h3>What is happening</h3><dl></dl></div>';
+    main.innerHTML = '<div class="box headline"></div><div class="box"><h3>What is happening</h3><dl></dl></div>';
     main.insertAdjacentHTML('beforeend', this._sources());
     this._now();
   }
@@ -193,6 +195,7 @@ class WeatherSkyPanel extends HTMLElement {
     const raw = weather?.state;
     const ok = raw && raw !== 'unavailable' && raw !== 'unknown';
     const { sun, moon } = sky(Date.now(), h.config.latitude ?? 45, h.config.longitude ?? 0);
+    main.querySelector('.headline').innerHTML = `<b>${esc(ok ? NAMES[raw] || raw : 'No weather')}</b><span class="muted">${esc(clock(Date.now()))} · ${esc(ok ? DRAWS[raw] || '' : 'Only sun, moon and stars')}</span>`;
     const a = weather?.attributes || {};
     const value = (v, unit) => (v === undefined || v === null ? null : `${v} ${unit || ''}`.trim());
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;

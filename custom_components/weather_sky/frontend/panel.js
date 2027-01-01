@@ -104,7 +104,11 @@ class WeatherSkyPanel extends HTMLElement {
     if (menu) menu.narrow = narrow;
   }
 
-  connectedCallback() { this._listen(); }
+  // The window keeps its scroll from the page before: every visit and every tab starts at the top.
+  connectedCallback() {
+    this._listen();
+    requestAnimationFrame(() => scrollTo(0, 0));
+  }
 
   disconnectedCallback() {
     this._stop();
@@ -173,6 +177,7 @@ class WeatherSkyPanel extends HTMLElement {
 
   _open(tab) {
     this._stop();
+    scrollTo(0, 0);
     this._tab = tab;
     for (const b of this.shadowRoot.querySelectorAll('button[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab);
     const main = this.shadowRoot.querySelector('main');

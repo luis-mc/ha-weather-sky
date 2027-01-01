@@ -15,11 +15,12 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 
-from . import theme
+from . import health, theme
 from .const import CONF_STRENGTH, CONF_THEME, CONF_WEATHER, DOMAIN
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 CHANGED = f"{DOMAIN}_changed"
+WEATHER_CHANGED = f"{DOMAIN}_weather_changed"
 
 
 def _settings(entry: ConfigEntry | None) -> dict:
@@ -68,6 +69,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.async_create_task(theme.async_use(hass, _wants_theme(entry)))
 
     entry.runtime_data = theme.async_register(hass, reapply)
+    watched = _settings(entry)["entity"]
+    watch = [health.async_watch(hass, watched)]
+
+    @callback
+    def rewatch(entity_id: str) -> None:
+        nonlocal watched
+        if entity_id != watched:
+            watched = entity_id
+            watch.pop()()
+            watch.append(health.async_watch(hass, entity_id))
+
+    entry.async_on_unload(lambda: watch.pop()())
+    entry.async_on_unload(async_dispatcher_connect(hass, WEATHER_CHANGED, rewatch))
     await theme.async_use(hass, _wants_theme(entry))
     entry.async_on_unload(entry.add_update_listener(_changed))
     async_dispatcher_send(hass, CHANGED, _settings(entry))
@@ -87,3 +101,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def _changed(hass: HomeAssistant, entry: ConfigEntry) -> None:
     await theme.async_use(hass, _wants_theme(entry))
     async_dispatcher_send(hass, CHANGED, _settings(entry))
+    async_dispatcher_send(hass, WEATHER_CHANGED, _settings(entry)["entity"])

@@ -61,5 +61,8 @@ Without it:
 - With a light theme, text that sits directly on the background can be hard to read over a dark sky:
   lower the strength.
 
+If the weather entity is unavailable or removed, the sky shows only the sun, moon and stars, and after
+15 minutes a repair notice says so.
+
 The animation stops when the device asks for reduced motion. It relies on how Home Assistant builds its
 dashboard pages, so a Home Assistant update can need a plugin update.

@@ -35,5 +35,11 @@
         }
       }
     }
+  },
+  "issues": {
+    "no_weather": {
+      "title": "Weather Sky has no weather to show",
+      "description": "{entity} has been unavailable or missing for 15 minutes, so the sky shows only the sun, moon and stars.\n\nCheck that weather integration, or pick another one under Settings > Devices & services > Weather Sky > Configure. This notice clears by itself."
+    }
   }
 }

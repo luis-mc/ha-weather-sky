@@ -1,8 +1,13 @@
 """Setup and what the pages are told."""
 
+from datetime import timedelta
+
 from homeassistant.components.frontend import DATA_DEFAULT_THEME, DATA_THEMES
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+from pytest_homeassistant_custom_component.common import async_fire_time_changed
 
 # Imported first, so the test Home Assistant finds this custom_components folder, not its own.
 from custom_components.weather_sky.const import DOMAIN  # noqa: F401
@@ -63,3 +68,23 @@ async def test_removing_gives_the_previous_theme_back(hass):
     await hass.async_block_till_done()
     assert hass.data[DATA_DEFAULT_THEME] == "default"
     assert "Weather Sky" not in hass.data[DATA_THEMES]
+
+
+async def test_weather_gone_for_a_while_raises_a_notice(hass):
+    await _add(hass)
+    issues = ir.async_get(hass)
+
+    async def later(minutes):
+        async_fire_time_changed(hass, dt_util.utcnow() + timedelta(minutes=minutes))
+        await hass.async_block_till_done()
+
+    hass.states.async_set("weather.home", "unavailable")
+    await hass.async_block_till_done()
+    assert issues.async_get_issue("weather_sky", "no_weather") is None
+    await later(16)
+    assert issues.async_get_issue("weather_sky", "no_weather") is not None
+
+    hass.states.async_set("weather.home", "cloudy")
+    await hass.async_block_till_done()
+    assert issues.async_get_issue("weather_sky", "no_weather") is None
+

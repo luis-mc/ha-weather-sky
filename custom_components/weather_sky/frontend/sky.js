@@ -217,7 +217,8 @@ class WeatherSkyBg extends HTMLElement {
     const hass = this._hass;
     if (!hass) return;
     const s = hass.states[this.getAttribute('entity') || 'weather.home']?.state;
-    const state = (s && s !== 'unavailable' && s !== 'unknown' ? s : 'cloudy');
+    // No forecast: a plain sky with only the sun, moon and stars, never made-up weather.
+    const state = (s && s !== 'unavailable' && s !== 'unknown' ? s : 'sunny');
     const lat = hass.config?.latitude ?? 45, lon = hass.config?.longitude ?? 0;
     const time = this.time ?? Date.now();
     const { sun, moon } = sky(time, lat, lon);

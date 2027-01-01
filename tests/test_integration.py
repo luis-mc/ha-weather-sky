@@ -29,13 +29,13 @@ async def test_pages_get_the_settings_and_every_change(hass, hass_ws_client):
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": "weather_sky/subscribe"})
     assert (await client.receive_json())["success"]
-    assert (await client.receive_json())["event"] == {"entity": "weather.home", "strength": 70}
+    assert (await client.receive_json())["event"] == {"entity": "weather.home", "strength": 70, "theme": False}
 
     form = await hass.config_entries.options.async_init(entry.entry_id)
     await hass.config_entries.options.async_configure(
         form["flow_id"], {"weather": "weather.other", "strength": 35, "theme": False}
     )
-    assert (await client.receive_json())["event"] == {"entity": "weather.other", "strength": 35}
+    assert (await client.receive_json())["event"] == {"entity": "weather.other", "strength": 35, "theme": False}
 
     await hass.config_entries.async_remove(entry.entry_id)
     assert (await client.receive_json())["event"]["strength"] == 0
@@ -87,4 +87,20 @@ async def test_weather_gone_for_a_while_raises_a_notice(hass):
     hass.states.async_set("weather.home", "cloudy")
     await hass.async_block_till_done()
     assert issues.async_get_issue("weather_sky", "no_weather") is None
+
+
+async def test_the_page_is_in_the_sidebar_and_saves_settings(hass, hass_ws_client):
+    entry = await _add(hass)
+    assert "weather-sky" in hass.data["frontend_panels"]
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": "weather_sky/update", "weather": "weather.other", "strength": 100, "theme": True}
+    )
+    assert (await client.receive_json())["success"]
+    await hass.async_block_till_done()
+    assert entry.options == {"weather": "weather.other", "strength": 100, "theme": True}
+    assert hass.data[DATA_DEFAULT_THEME] == "Weather Sky"
+
+    await hass.config_entries.async_unload(entry.entry_id)
+    assert "weather-sky" not in hass.data["frontend_panels"]
 

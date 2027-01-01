@@ -13,7 +13,7 @@ function horizontal(d, ra, dec, lat, lon) {
 }
 
 // Low-precision positions (within about a degree), plenty for a picture of the sky.
-function sky(time, lat, lon) {
+export function sky(time, lat, lon) {
   const d = time / 864e5 - 10957.5; // days since 1 January 2000, 12:00 UTC
   const M = (357.5291 + 0.98560028 * d) * RAD;
   const L = M + (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M) + 282.9372) * RAD;

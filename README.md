@@ -1,14 +1,41 @@
-# Weather Sky
+# Weather Sky for Home Assistant
 
-An animated sky behind every Home Assistant dashboard: the weather now, and the sun and moon where they
-stand over your home, from dawn through night.
+**Your dashboard, under today's sky.**
+
+Glance at the wall tablet and know the weather before you read a number. Weather Sky puts a living sky
+behind every dashboard: clouds drift, rain and snow fall, lightning strikes, and the sun and moon stand
+where they stand over your home, from dawn through night.
+
+## Why you will like it
+
+- **The weather at a glance.** The sky follows your own weather entity and changes with it.
+- **Every dashboard, no editing.** Install it once; your pages and cards stay as they are.
+- **Works with your theme.** One slider sets how strongly the sky shows through.
+- **A matching look, if you want it.** The included Weather Sky theme has see-through cards made for the
+  sky. Take it or keep yours, and turn it off at any time.
+- **Set up in a minute.** Pick the weather, done. No YAML.
+- **Considerate.** The animation stops when a device asks for reduced motion.
 
 ## Install
 
-1. HACS > three dots > Custom repositories > add `https://github.com/luis-mc/ha-weather-sky`, type Integration.
-2. Download **Weather Sky**, then restart Home Assistant.
-3. Settings > Devices & services > Add integration > **Weather Sky**.
-4. Reload the browser or app.
+Two steps. Both buttons need [HACS](https://hacs.xyz).
+
+**1. Download.** Press the button, download **Weather Sky**, then restart Home Assistant.
+
+[![Open your Home Assistant and add Weather Sky to HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=luis-mc&repository=ha-weather-sky&category=integration)
+
+**2. Set up.** Press the button, pick your weather, then reload the browser or app.
+
+[![Open your Home Assistant and set up Weather Sky](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=weather_sky)
+
+By hand: HACS > three dots > Custom repositories > add `https://github.com/luis-mc/ha-weather-sky`
+as *Integration*, then Settings > Devices & services > Add integration > Weather Sky.
+
+---
+
+# Technical details
+
+Needs Home Assistant 2026.10 or newer and a weather entity.
 
 ## Settings
 

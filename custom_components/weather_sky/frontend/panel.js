@@ -13,6 +13,28 @@ const DRAWS = {
   'lightning-rainy': 'Strikes and rain', snowy: 'Falling snow', 'snowy-rainy': 'Rain and snow together', hail: 'Hailstones',
   windy: 'Gusts and leaves', 'windy-variant': 'Gusts, leaves and fast clouds', exceptional: 'A warning glow',
 };
+// Label and unit of the attributes a weather entity can carry; any other is listed under its own name.
+const ATTRIBUTES = {
+  apparent_temperature: ['Feels like', 'temperature_unit'], dew_point: ['Dew point', 'temperature_unit'],
+  cloud_coverage: ['Cloud cover', '%'], pressure: ['Pressure', 'pressure_unit'], uv_index: ['UV index'],
+  ozone: ['Ozone'], visibility: ['Visibility', 'visibility_unit'], wind_bearing: ['Wind from', '°'],
+  wind_gust_speed: ['Gusts', 'wind_speed_unit'], precipitation_unit: ['Rain measured in'],
+};
+const SHOWN = ['temperature', 'wind_speed', 'humidity', 'attribution', 'friendly_name', 'supported_features',
+  'temperature_unit', 'wind_speed_unit', 'pressure_unit', 'visibility_unit'];
+const others = (a) => Object.entries(a).filter(([name]) => !SHOWN.includes(name)).map(([name, v]) => {
+  const [label, unit = ''] = ATTRIBUTES[name] || [esc(name.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()))];
+  const suffix = unit === '%' || unit === '°' ? unit : a[unit] || '';
+  return [label, v === null || v === undefined ? null : `${typeof v === 'object' ? JSON.stringify(v) : v} ${typeof v === 'number' ? suffix : ''}`.trim()];
+});
+
+// What a forecast can add to its condition, to try in the simulator; empty keeps the usual look.
+const EXTRAS = {
+  cloud_coverage: ['Cloud cover', [['', 'Clouds: usual'], [0, 'Clouds: none'], [30, 'Clouds: 30 %'], [60, 'Clouds: 60 %'], [100, 'Clouds: 100 %']]],
+  wind_speed: ['Wind', [['', 'Wind: usual'], [0, 'Wind: calm'], [35, 'Wind: strong'], [60, 'Wind: gale']]],
+  wind_bearing: ['Wind direction', [['', 'From: any'], [270, 'From the west'], [90, 'From the east']]],
+  visibility: ['Visibility', [['', 'Visibility: clear'], [3, 'Visibility: hazy'], [0.5, 'Visibility: poor']]],
+};
 const TABS = [['now', 'Now'], ['sim', 'Simulator'], ['settings', 'Settings']];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -21,16 +43,16 @@ const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOff
 const moment = (date, minutes) => new Date(`${date}T00:00`).getTime() + minutes * 60000;
 
 // A piece of sky in a box, showing any weather at any moment.
-function scene(hass, state, time) {
+function scene(hass, state, time, attributes) {
   const el = document.createElement('weather-sky-bg');
   el.setAttribute('entity', 'weather.sample');
   el.setAttribute('dim', '0.9');
-  show(el, hass, state, time);
+  show(el, hass, state, time, attributes);
   return el;
 }
-function show(el, hass, state, time) {
+function show(el, hass, state, time, attributes = {}) {
   el.time = time;
-  el.hass = { states: { 'weather.sample': { state } }, config: hass.config };
+  el.hass = { states: { 'weather.sample': { state, attributes } }, config: hass.config };
 }
 
 // When the sun crosses the horizon on a day, to about five minutes.
@@ -171,11 +193,11 @@ class WeatherSkyPanel extends HTMLElement {
     const raw = weather?.state;
     const ok = raw && raw !== 'unavailable' && raw !== 'unknown';
     const state = ok ? raw : 'sunny';
-    const key = `${id} ${raw} ${Math.floor(Date.now() / 60000)}`;
+    const key = `${id} ${raw} ${JSON.stringify(weather?.attributes)} ${Math.floor(Date.now() / 60000)}`;
     if (!this._preview) {
-      this._preview = scene(h, state);
+      this._preview = scene(h, state, undefined, weather?.attributes);
       main.querySelector('.view').prepend(this._preview);
-    } else if (key !== this._key) show(this._preview, h, state);
+    } else if (key !== this._key) show(this._preview, h, state, undefined, weather?.attributes);
     this._key = key;
     const { sun, moon } = this._preview.info;
     main.querySelector('.caption').innerHTML = `<b>${esc(ok ? NAMES[state] || state : 'No weather')}</b>${esc(clock(Date.now()))} · ${esc(ok ? DRAWS[state] || '' : 'Only sun, moon and stars')}`;
@@ -190,6 +212,7 @@ class WeatherSkyPanel extends HTMLElement {
       ['Temperature', value(a.temperature, a.temperature_unit)],
       ['Wind', value(a.wind_speed, a.wind_speed_unit)],
       ['Humidity', value(a.humidity, '%')],
+      ...others(a),
       ['Forecast by', a.attribution],
       ['Sun', `${Math.abs(Math.round(sun.alt))}° ${sun.alt > 0 ? 'above' : 'below'} the horizon`],
       ['Moon', `${Math.round(moon.lit * 100)} % lit, ${moon.waxing ? 'growing' : 'shrinking'}, ${moon.alt > 0 ? 'up' : 'below the horizon'}`],
@@ -210,6 +233,7 @@ class WeatherSkyPanel extends HTMLElement {
         <button class="action">Play the day</button>
         <select class="speed" aria-label="Playing speed"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option></select>
         <input type="range" aria-label="Time of day" min="0" max="1439" step="5" value="${now.getHours() * 60 + now.getMinutes()}">
+        ${Object.entries(EXTRAS).map(([name, [label, choices]]) => `<select class="extra" data-name="${name}" aria-label="${label}">${choices.map(([v, text]) => `<option value="${v}">${text}</option>`).join('')}</select>`).join('')}
       </div><div class="muted"></div></div>
       <div class="grid"></div>`;
     const date = main.querySelector('input[type=date]');
@@ -231,9 +255,11 @@ class WeatherSkyPanel extends HTMLElement {
       const time = moment(day, Number(range.value));
       const { latitude, longitude } = this._hass.config;
       const { sun, moon } = sky(time, latitude ?? 45, longitude ?? 0);
+      const more = {};
+      for (const extra of main.querySelectorAll('.extra')) if (extra.value !== '') more[extra.dataset.name] = Number(extra.value);
       for (const c of cards) {
         const state = c.state === 'sunny' && sun.alt < -6 ? 'clear-night' : c.state;
-        if (!c.el) { c.el = scene(this._hass, state, time); c.card.prepend(c.el); } else show(c.el, this._hass, state, time);
+        if (!c.el) { c.el = scene(this._hass, state, time, more); c.card.prepend(c.el); } else show(c.el, this._hass, state, time, more);
         c.card.querySelector('b').textContent = NAMES[state];
         c.card.querySelector('span').textContent = DRAWS[state];
       }
@@ -242,6 +268,7 @@ class WeatherSkyPanel extends HTMLElement {
     };
     range.addEventListener('input', () => { this._stop(); draw(); });
     date.addEventListener('change', draw);
+    for (const extra of main.querySelectorAll('.extra')) extra.addEventListener('change', draw);
     play.addEventListener('click', () => {
       if (this._timer) { this._stop(); return; }
       play.textContent = 'Pause';
@@ -260,7 +287,7 @@ class WeatherSkyPanel extends HTMLElement {
   _sources() {
     const c = this._hass.config;
     return `<div class="box"><h3>Where it comes from</h3>
-      <p><b>Weather:</b> the entity chosen in Settings. Its integration (for example Met.no) fetches the forecast; Weather Sky only reads the current condition. If it is unavailable or missing, the sky shows only the sun, moon and stars, and after 15 minutes a repair notice says so.</p>
+      <p><b>Weather:</b> the entity chosen in Settings. Its integration (for example Met.no) fetches the forecast; Weather Sky only reads it: the condition and, when the forecast gives them, cloud cover, wind speed, gusts and direction, and visibility. If it is unavailable or missing, the sky shows only the sun, moon and stars, and after 15 minutes a repair notice says so.</p>
       <p><b>Sun and moon:</b> worked out in your browser from the time and your home's location (${esc(c.latitude?.toFixed(2))}, ${esc(c.longitude?.toFixed(2))}, set under Settings > System > General), to about a degree. The moon shows its real phase; the stars are decoration.</p>
       <p><b>Colours:</b> they follow the sun's height and turn grey as it gets cloudier. Nothing leaves your Home Assistant.</p></div>`;
   }

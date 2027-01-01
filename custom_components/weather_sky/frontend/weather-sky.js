@@ -16,6 +16,7 @@ sky.setAttribute('dim', '0.9');
 let settings = { entity: '', strength: 0 };
 let home = null; // latitude and longitude
 let weather; // the chosen entity's state
+let details = {}; // and its attributes: cloud, wind, visibility
 const clear = document.createElement('style');
 clear.textContent = NO_PAGE_BACKGROUND;
 
@@ -44,7 +45,7 @@ function draw(app) {
     if (!sky.isConnected) layer.append(sky);
     sky.style.opacity = settings.strength / 100;
     sky.setAttribute('entity', settings.entity);
-    sky.hass = { states: { [settings.entity]: { state: weather } }, config: home };
+    sky.hass = { states: { [settings.entity]: { state: weather, attributes: details } }, config: home };
   }
   backgrounds(app);
 }
@@ -83,6 +84,7 @@ async function start() {
     if (message.entity === watched) return;
     watched = message.entity;
     weather = undefined;
+    details = {};
     const off = unwatch;
     unwatch = null;
     await off?.();
@@ -90,9 +92,15 @@ async function start() {
     const entity = watched;
     // The short form of state updates: a = added, c = changed, r = removed.
     unwatch = await conn.subscribeMessage((update) => {
-      const state = update.a?.[entity]?.s ?? update.c?.[entity]?.['+']?.s;
-      if (update.r?.includes(entity)) weather = undefined;
-      else if (state !== undefined) weather = state;
+      const added = update.a?.[entity];
+      const changed = update.c?.[entity];
+      if (update.r?.includes(entity)) { weather = undefined; details = {}; }
+      else {
+        const state = added?.s ?? changed?.['+']?.s;
+        if (state !== undefined) weather = state;
+        details = added ? added.a || {} : { ...details, ...changed?.['+']?.a };
+        for (const name of changed?.['-']?.a || []) delete details[name];
+      }
       draw(app);
     }, { type: 'subscribe_entities', entity_ids: [entity] });
   }, { type: 'weather_sky/subscribe' });

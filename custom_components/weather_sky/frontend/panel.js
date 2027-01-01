@@ -31,7 +31,7 @@ const others = (a) => Object.entries(a).filter(([name]) => !SHOWN.includes(name)
 // What a forecast can add to its condition, to try in the simulator; empty keeps the usual look.
 const EXTRAS = {
   cloud_coverage: ['Cloud cover', [['', 'Clouds: usual'], [0, 'Clouds: none'], [30, 'Clouds: 30 %'], [60, 'Clouds: 60 %'], [100, 'Clouds: 100 %']]],
-  wind_speed: ['Wind', [['', 'Wind: usual'], [0, 'Wind: calm'], [35, 'Wind: strong'], [60, 'Wind: gale']]],
+  wind_speed: ['Wind', [['', 'Wind: breeze'], [0, 'Wind: calm'], [35, 'Wind: strong'], [60, 'Wind: gale']]],
   wind_bearing: ['Wind direction', [['', 'From: any'], [270, 'From the west'], [90, 'From the east']]],
   visibility: ['Visibility', [['', 'Visibility: clear'], [3, 'Visibility: hazy'], [0.5, 'Visibility: poor']]],
 };

@@ -132,8 +132,8 @@ function cloud(k, count, o, c, speed) {
 const FX = {
   // A slanted drop travels along its own slant; with wind, some start off the left edge to fill it.
   rain: (count, o = 0.5, speed = 1, len = 30, slant = 0) => many(Math.round(count * (1 + slant / 60)), () => bit(`left:${rnd(-slant * 1.5, 104).toFixed(1)}%;top:-60px;width:2px;height:${rnd(len - 10, len + 10).toFixed(0)}px;rotate:${-slant}deg;--x:${(Math.tan(slant * RAD) * 1000).toFixed(0)}px;background:linear-gradient(transparent,rgba(190,225,255,${o}));${run('fall', rnd(0.8, 1.4) * speed)}`)),
-  snow: (count, wind) => many(Math.round(count * (1 + wind / 6)), () => { const s = rnd(3, 9).toFixed(0); return bit(`left:${rnd(-wind * 15, 99).toFixed(1)}%;top:-14px;width:${s}px;height:${s}px;border-radius:50%;background:#fff;opacity:.85;--x:${[0, 60, 220, 420][wind]}px;${run('snow', rnd(9, 18))}`); }),
-  hail: (count) => many(count, () => bit(`left:${rnd(0, 99).toFixed(1)}%;top:-14px;width:8px;height:8px;border-radius:50%;background:#e8f4ff;box-shadow:0 0 5px #bfe0ff;${run('fall', rnd(0.8, 1.2), 'cubic-bezier(.5,0,1,1)')}`)),
+  snow: (count, wind) => many(Math.round(count * (1 + wind / 4)), () => { const s = rnd(3, 9).toFixed(0); return bit(`left:${rnd(-wind * 30, 99).toFixed(1)}%;top:-14px;width:${s}px;height:${s}px;border-radius:50%;background:#fff;opacity:.85;--x:${[0, 140, 420, 800][wind]}px;${run('snow', rnd(9, 18))}`); }),
+  hail: (count, wind) => many(Math.round(count * (1 + wind / 6)), () => bit(`left:${rnd(-wind * 20, 99).toFixed(1)}%;top:-14px;width:8px;height:8px;border-radius:50%;background:#e8f4ff;box-shadow:0 0 5px #bfe0ff;--x:${[0, 140, 360, 650][wind]}px;${run('fall', rnd(0.8, 1.2), 'cubic-bezier(.5,0,1,1)')}`)),
   // Puffy clouds in rows from top to bottom: far ones small and slow, near ones bigger.
   // The layer is faded as one: overlapping clouds would otherwise add up and hide the text.
   clouds: (count, o, c = '255,255,255', speed = 1) => `<i style="inset:0;opacity:.45">${Array.from({ length: count }, (_, k) => cloud(k, count, o, c, speed)).join('')}</i>`,
@@ -169,10 +169,11 @@ function strike(left, every, delay, far) {
   return glow + sky + `<i style="left:calc(${left}% - 100px);top:0;width:200px;height:72%;${run('zap')}"><svg viewBox="0 0 200 390" preserveAspectRatio="xMidYMin meet" style="width:100%;height:100%;overflow:visible">${art}</svg></i>`;
 }
 
-function effects(state, { wind, clouds }) {
-  const slant = [0, 3, 10, 20][wind];
-  const drift = [1.5, 1, 0.6, 0.35][wind]; // how long a cloud takes to cross, against the usual
-  const cloudy = (count, o, speed = 1) => FX.clouds(count, o, undefined, Math.min(speed, drift));
+function effects(state, { wind, clouds, haze }) {
+  // Calm, breeze, strong, gale: steps far enough apart to be told apart at a glance.
+  const slant = [0, 8, 18, 30][wind];
+  const drift = [5, 1, 0.4, 0.18][wind]; // how long a cloud takes to cross, against a breeze
+  const cloudy = (count, o, speed) => FX.clouds(count, o, undefined, speed ? Math.min(speed, drift) : drift);
   // A dry sky with a known cloud share shows that much; otherwise the usual for the condition.
   const dry = (usual, o, speed) => { const n = clouds === null ? usual : Math.round(clouds * 0.18); return n ? cloudy(n, o, speed) : ''; };
   // Strong wind shows in any weather, not only when the condition says windy.
@@ -184,19 +185,20 @@ function effects(state, { wind, clouds }) {
       case 'cloudy': return dry(18, 0.6);
       case 'fog': return FX.fog();
       case 'rainy': return cloudy(9, 0.3) + FX.rain(70, 0.5, 1, 30, slant);
-      case 'pouring': return cloudy(12, 0.36) + FX.rain(150, 0.65, 0.75, 42, 8 + slant);
+      case 'pouring': return cloudy(12, 0.36) + FX.rain(150, 0.65, 0.75, 42, slant);
       case 'lightning': return cloudy(14, 0.45) + FX.bolt();
-      case 'lightning-rainy': return cloudy(12, 0.4) + FX.rain(100, 0.55, 0.8, 38, 10 + slant) + FX.bolt();
+      case 'lightning-rainy': return cloudy(12, 0.4) + FX.rain(100, 0.55, 0.8, 38, slant) + FX.bolt();
       case 'snowy': return cloudy(8, 0.3) + FX.snow(90, wind);
       case 'snowy-rainy': return cloudy(8, 0.3) + FX.rain(45, 0.5, 1, 30, slant) + FX.snow(45, wind);
-      case 'hail': return cloudy(9, 0.34) + FX.hail(60);
+      case 'hail': return cloudy(9, 0.34) + FX.hail(60, wind);
       case 'windy': return dry(0, 0.55, 0.35) + FX.wind(22) + FX.leaves();
       case 'windy-variant': return dry(14, 0.55, 0.35) + FX.wind(16) + FX.leaves();
       case 'exceptional': return FX.warn();
       default: return '';
     }
   };
-  return scene() + gusts;
+  // Poor visibility also brings drifting bands, as in fog.
+  return scene() + gusts + (haze >= 0.5 ? FX.fog() : '');
 }
 
 const FX_CSS = `
@@ -204,7 +206,7 @@ const FX_CSS = `
 .fx{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .fx i{position:absolute;display:block}
 .fx.mirror{scale:-1 1}
-.haze{position:absolute;inset:0;background:linear-gradient(rgba(170,182,198,.25),rgba(170,182,198,.75))}
+.haze{position:absolute;inset:0;-webkit-mask:linear-gradient(rgba(0,0,0,.75),#000 70%);mask:linear-gradient(rgba(0,0,0,.75),#000 70%)}
 @keyframes fall{to{translate:var(--x,0px) 1000px}}
 @keyframes snow{33%{translate:calc(24px + var(--x,0px) * .33) 320px}66%{translate:calc(var(--x,0px) * .66 - 18px) 640px}to{translate:calc(12px + var(--x,0px)) 960px}}
 @keyframes sail{to{translate:155cqw 0}}
@@ -264,7 +266,7 @@ class WeatherSkyBg extends HTMLElement {
     const { sun, moon } = sky(time, lat, lon);
     if (!this.shadowRoot) {
       this.attachShadow({ mode: 'open' }).innerHTML = `<style>${FX_CSS}:host{position:absolute;inset:0;display:block;container-type:inline-size;pointer-events:none}</style>` +
-        `<div class="sky"><div class="stars">${STARS}</div><div class="sun"></div><div class="moon"></div><div class="glow"></div><div class="fx" aria-hidden="true"></div><div class="haze"></div></div>`;
+        `<div class="sky"><div class="stars">${STARS}</div><div class="sun"></div><div class="moon"></div><div class="glow"></div><div class="haze"></div><div class="fx" aria-hidden="true"></div></div>`;
     }
     const $ = (c) => this.shadowRoot.querySelector(`.${c}`);
     const more = detail(state, entity?.attributes, lat);
@@ -312,11 +314,11 @@ class WeatherSkyBg extends HTMLElement {
     const fx = $('fx');
     fx.style.setProperty('--cloud', css(cloudColour));
     fx.style.opacity = ((this.getAttribute('dim') || 0.6) * (1 - 0.35 * ramp(sun.alt, -8, 10))).toFixed(2);
-    const key = `${state} ${more.wind} ${more.clouds}`;
+    const key = `${state} ${more.wind} ${more.clouds} ${more.haze >= 0.5}`;
     if (fx._key !== key) { fx._key = key; fx.innerHTML = SCENES[key] ||= effects(state, more); this._sync(); }
     fx.classList.toggle('mirror', more.mirror);
-    // Poor visibility: a veil, fainter at night.
-    $('haze').style.opacity = (more.haze * (0.25 + 0.35 * day)).toFixed(2);
+    // Poor visibility: a grey veil, darker at night.
+    Object.assign($('haze').style, { background: css(mix([52, 60, 78], [158, 168, 184], day)), opacity: Math.min(more.haze * 1.05, 0.94).toFixed(2) });
     this.info = { sun, moon, state };
   }
 }

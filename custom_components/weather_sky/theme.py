@@ -17,6 +17,13 @@ NAME = "Weather Sky"
 
 # See-through dark cards and light text, made to be read over the sky.
 THEME = {
+    "ha-view-sections-column-gap": "16px",
+    "ha-view-sections-narrow-column-gap": "8px",
+    "ha-view-sections-row-gap": "8px",
+    "ha-view-sections-column-min-width": "280px",
+    "ha-view-sections-column-max-width": "2000px",
+    "ha-font-family-body": "Roboto, Noto, sans-serif",
+    "ha-font-size-scale": "1",
     "ha-card-border-radius": "22px",
     "ha-card-backdrop-filter": "blur(7px)",
     "modes": {

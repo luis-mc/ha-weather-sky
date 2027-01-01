@@ -52,7 +52,8 @@ Weather Sky > Configure. Changes show at once on open pages.
 
 ## Themes
 
-Works with any theme and needs none. The sky is a layer above the theme's background and below the cards.
+Works with any theme and needs none. It is one layer for the whole app, behind every page, so it carries on as you move around. A dashboard view with
+a background of its own covers it.
 
 The plugin includes the **Weather Sky** theme (see-through dark cards, white text). Setup asks whether to use
 it: yes makes it the default theme, no leaves yours alone. Either way it is listed in your profile, so each

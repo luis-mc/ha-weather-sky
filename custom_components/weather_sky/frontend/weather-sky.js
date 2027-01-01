@@ -1,96 +1,96 @@
-// Puts the animated sky behind every dashboard: above the theme's background, below the cards.
-// No theme or card changes here: a layer of its own, as visible as the strength setting says.
+// Puts the animated sky behind Home Assistant: one layer for the whole app, above the theme's background
+// and below everything else. It stays while you move between pages, so there is nothing to look for.
 import './sky.js';
 
-const LAYER = 'weather-sky-layer';
+const NO_PAGE_BACKGROUND = 'partial-panel-resolver::before{display:none!important}';
 
-// Where the sky goes on screen: before each dashboard view, and inside each sidebar page a plugin brings.
-// The search stops there: what is in them is not ours to walk.
-const pages = (node, found = []) => {
-  if (node.tagName === 'HUI-VIEW') {
-    found.push({ holder: node.parentNode, before: node, watch: node });
-    return found;
+const layer = document.createElement('div');
+layer.id = 'weather-sky';
+// Outside the app, so these are the theme's own values: what shows through when the sky is not full.
+layer.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--lovelace-background,var(--primary-background-color))';
+const sky = document.createElement('weather-sky-bg');
+sky.setAttribute('dim', '0.9');
+
+let settings = { entity: '', strength: 0 };
+let home = null; // latitude and longitude
+let weather; // the chosen entity's state
+const clear = document.createElement('style');
+clear.textContent = NO_PAGE_BACKGROUND;
+
+const on = () => settings.strength > 0 && home !== null;
+
+// Home Assistant paints the theme's background over the whole window and behind each view: with the sky
+// on, ours takes that place. Sidebar pages brought by plugins paint their own.
+function backgrounds(app) {
+  const main = app.shadowRoot.querySelector('home-assistant-main');
+  const panels = main?.shadowRoot?.querySelector('partial-panel-resolver');
+  if (!panels) return;
+  const set = (element, name) => (on() ? element.style.setProperty(name, 'transparent') : element.style.removeProperty(name));
+  if (on()) main.shadowRoot.append(clear);
+  else clear.remove();
+  set(main, '--lovelace-background');
+  for (const panel of panels.children) {
+    if (panel.localName === 'ha-panel-custom') set(panel, '--primary-background-color');
   }
-  if (node.tagName === 'HA-PANEL-CUSTOM') {
-    for (const panel of node.children) {
-      if (!panel.shadowRoot) continue;
-      // The page's own background is on the page itself: keep the sky above it, under its content.
-      panel.style.isolation = 'isolate';
-      found.push({ holder: panel.shadowRoot, before: panel.shadowRoot.firstChild, watch: panel });
-    }
-    return found;
-  }
-  for (const child of [...(node.shadowRoot?.children || []), ...node.children]) pages(child, found);
-  return found;
-};
-
-let config = null; // { entity, strength } from the integration, null until it answers
-
-function place(layer) {
-  const box = (layer.parentElement || layer.getRootNode().host)?.getBoundingClientRect();
-  if (!box) return;
-  Object.assign(layer.style, {
-    left: `${Math.max(box.left, 0)}px`,
-    width: `${box.width}px`,
-    top: `${Math.max(box.top + window.scrollY, 0)}px`,
-  });
 }
 
-function draw() {
-  const app = document.querySelector('home-assistant');
-  if (!app?.hass || !config) return;
-  for (const { holder, before, watch } of pages(app)) {
-    let layer = [...holder.children].find((c) => c.localName === LAYER);
-    if (!config.strength) {
-      layer?.remove();
-      continue;
-    }
-    if (!layer) {
-      layer = document.createElement(LAYER);
-      layer.style.cssText = 'display:block;position:fixed;bottom:0;z-index:-1;pointer-events:none';
-      layer.append(document.createElement('weather-sky-bg'));
-      // Before the content: after the theme's background, and a view stays the last child.
-      holder.insertBefore(layer, before);
-      new ResizeObserver(() => place(layer)).observe(watch);
-    }
-    layer.style.opacity = config.strength / 100;
-    place(layer);
-    const sky = layer.firstChild;
-    const state = app.hass.states[config.entity]?.state;
-    if (sky._drawn !== `${config.entity} ${state}`) {
-      sky._drawn = `${config.entity} ${state}`;
-      sky.setAttribute('entity', config.entity);
-      sky.setAttribute('dim', '0.9');
-      sky.hass = app.hass;
-    }
+function draw(app) {
+  if (!on()) layer.remove();
+  else {
+    if (!layer.isConnected) document.body.prepend(layer);
+    if (!sky.isConnected) layer.append(sky);
+    sky.style.opacity = settings.strength / 100;
+    sky.setAttribute('entity', settings.entity);
+    sky.hass = { states: { [settings.entity]: { state: weather } }, config: home };
   }
+  backgrounds(app);
+}
+
+// Runs once when the app's main element appears, and again if Home Assistant ever builds a new one.
+async function watchPages(app, seen) {
+  const main = app.shadowRoot.querySelector('home-assistant-main');
+  if (!main || seen.has(main)) return;
+  seen.add(main);
+  await customElements.whenDefined('home-assistant-main');
+  await main.updateComplete;
+  const panels = main.shadowRoot.querySelector('partial-panel-resolver');
+  if (!panels) return;
+  new MutationObserver(() => backgrounds(app)).observe(panels, { childList: true });
+  backgrounds(app);
 }
 
 async function start() {
   await customElements.whenDefined('home-assistant');
   const app = document.querySelector('home-assistant');
-  while (!app.hass?.connection) await new Promise((done) => setTimeout(done, 200));
-  await app.hass.connection.subscribeMessage((message) => {
-    config = message;
-    draw();
+  const { conn } = await window.hassConnection;
+  await app.updateComplete;
+
+  const seen = new WeakSet();
+  new MutationObserver(() => watchPages(app, seen)).observe(app.shadowRoot, { childList: true });
+  watchPages(app, seen);
+
+  home = await conn.sendMessagePromise({ type: 'get_config' });
+  let watched = '';
+  let unwatch = null;
+  await conn.subscribeMessage(async (message) => {
+    settings = message;
+    draw(app);
+    if (message.entity === watched) return;
+    watched = message.entity;
+    weather = undefined;
+    const off = unwatch;
+    unwatch = null;
+    await off?.();
+    if (!watched) return;
+    const entity = watched;
+    // The short form of state updates: a = added, c = changed, r = removed.
+    unwatch = await conn.subscribeMessage((update) => {
+      const state = update.a?.[entity]?.s ?? update.c?.[entity]?.['+']?.s;
+      if (update.r?.includes(entity)) weather = undefined;
+      else if (state !== undefined) weather = state;
+      draw(app);
+    }, { type: 'subscribe_entities', entity_ids: [entity] });
   }, { type: 'weather_sky/subscribe' });
-  // Home Assistant builds pages as you move around and says nothing when one is ready: after each
-  // move, look at every frame for a moment, so the sky is there with the page.
-  let until = 0;
-  const chase = () => {
-    draw();
-    if (performance.now() < until) requestAnimationFrame(chase);
-  };
-  const moved = () => {
-    const running = performance.now() < until;
-    until = performance.now() + 1500;
-    if (!running) requestAnimationFrame(chase);
-  };
-  window.addEventListener('location-changed', moved);
-  window.addEventListener('popstate', moved);
-  moved();
-  setInterval(draw, 1000);
-  window.addEventListener('resize', draw);
 }
 
 if (!window.weatherSky) {

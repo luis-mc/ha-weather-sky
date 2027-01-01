@@ -61,7 +61,7 @@ export function detail(state, a = {}, lat = 45) {
     wind: blow === null ? 1 : blow < 10 ? 0 : blow < 25 ? 1 : blow < 45 ? 2 : 3,
     // Drawn blowing to the right, then mirrored when it should go the other way.
     mirror: known(a.wind_bearing) && !toRight,
-    haze: km === null || state === 'fog' ? 0 : Math.round(Math.min(Math.max((8 - km) / 8, 0), 1) * 10) / 10,
+    haze: km === null ? 0 : Math.round(Math.min(Math.max((8 - km) / 8, 0), 1) * 10) / 10,
   };
 }
 
@@ -198,7 +198,7 @@ function effects(state, { wind, clouds, haze }) {
     }
   };
   // Poor visibility also brings drifting bands, as in fog.
-  return scene() + gusts + (haze >= 0.5 ? FX.fog() : '');
+  return scene() + gusts + (haze >= 0.5 && state !== 'fog' ? FX.fog() : '');
 }
 
 const FX_CSS = `

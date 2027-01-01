@@ -4,6 +4,9 @@ from homeassistant.components.frontend import DATA_DEFAULT_THEME, DATA_THEMES
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.setup import async_setup_component
 
+# Imported first, so the test Home Assistant finds this custom_components folder, not its own.
+from custom_components.weather_sky.const import DOMAIN  # noqa: F401
+
 
 async def _add(hass, **answers):
     assert await async_setup_component(hass, "frontend", {})

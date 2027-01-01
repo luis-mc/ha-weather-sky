@@ -103,7 +103,8 @@ class WeatherSkyPanel extends HTMLElement {
   _build() {
     const tabs = TABS.filter(([id]) => id !== 'settings' || this._hass.user?.is_admin);
     this.attachShadow({ mode: 'open' }).innerHTML = `<style>
-      :host { display: block; min-height: 100vh; background: var(--lovelace-background, var(--primary-background-color)); color: var(--primary-text-color); }
+      /* No background of its own: Home Assistant draws it, or the sky does. */
+      :host { display: block; min-height: 100vh; color: var(--primary-text-color); }
       header { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: var(--header-height, 56px); padding: 0 12px; font-size: 20px; }
       header span { flex: 1; white-space: nowrap; }
       nav { display: flex; overflow-x: auto; max-width: 100%; }

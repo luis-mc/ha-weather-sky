@@ -116,7 +116,6 @@ class WeatherSkyPanel extends HTMLElement {
     if (!this._hass || this._unsubscribe) return;
     this._unsubscribe = this._hass.connection.subscribeMessage((settings) => {
       this._settings = settings;
-      this._key = null;
       if (this._tab === 'now') this._now();
       if (this._tab === 'settings') this._form();
     }, { type: 'weather_sky/subscribe' });
@@ -173,7 +172,6 @@ class WeatherSkyPanel extends HTMLElement {
   _open(tab) {
     this._stop();
     this._tab = tab;
-    this._key = null;
     for (const b of this.shadowRoot.querySelectorAll('button[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab);
     const main = this.shadowRoot.querySelector('main');
     main.replaceChildren();
@@ -181,9 +179,8 @@ class WeatherSkyPanel extends HTMLElement {
   }
 
   _nowPage(main) {
-    main.innerHTML = '<div class="view"><div class="caption"></div></div><div class="box"><h3>What is happening</h3><dl></dl></div>';
+    main.innerHTML = '<div class="box"><h3>What is happening</h3><dl></dl></div>';
     main.insertAdjacentHTML('beforeend', this._sources());
-    this._preview = null;
     this._now();
   }
 
@@ -195,15 +192,7 @@ class WeatherSkyPanel extends HTMLElement {
     const weather = h.states[id];
     const raw = weather?.state;
     const ok = raw && raw !== 'unavailable' && raw !== 'unknown';
-    const state = ok ? raw : 'sunny';
-    const key = `${id} ${raw} ${JSON.stringify(weather?.attributes)} ${Math.floor(Date.now() / 60000)}`;
-    if (!this._preview) {
-      this._preview = scene(h, state, undefined, weather?.attributes);
-      main.querySelector('.view').prepend(this._preview);
-    } else if (key !== this._key) show(this._preview, h, state, undefined, weather?.attributes);
-    this._key = key;
-    const { sun, moon } = this._preview.info;
-    main.querySelector('.caption').innerHTML = `<b>${esc(ok ? NAMES[state] || state : 'No weather')}</b>${esc(clock(Date.now()))} · ${esc(ok ? DRAWS[state] || '' : 'Only sun, moon and stars')}`;
+    const { sun, moon } = sky(Date.now(), h.config.latitude ?? 45, h.config.longitude ?? 0);
     const a = weather?.attributes || {};
     const value = (v, unit) => (v === undefined || v === null ? null : `${v} ${unit || ''}`.trim());
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;

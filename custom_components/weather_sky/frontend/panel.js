@@ -128,6 +128,9 @@ class WeatherSkyPanel extends HTMLElement {
       /* No background of its own: Home Assistant draws it, or the sky does. */
       :host { display: block; min-height: 100vh; color: var(--primary-text-color); }
       /* The same top bar as a dashboard: menu button and tabs. */
+      /* Home Assistant pads a plugin page by the phone's top inset: pull the page back up, so the bar covers
+         that strip itself, as a dashboard's does, instead of counting it twice. */
+      :host { margin-top: calc(-1 * var(--safe-area-inset-top, 0px)); }
       header { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 4px; height: var(--header-height, 56px); padding: var(--safe-area-inset-top, 0px) 8px 0; background: var(--app-header-background-color, var(--primary-color)); color: var(--app-header-text-color, var(--text-primary-color)); border-bottom: var(--app-header-border-bottom, none); }
       nav { display: flex; height: 100%; overflow-x: auto; }
       nav button { white-space: nowrap; height: 100%; font: inherit; font-size: 14px; font-weight: 500; color: inherit; opacity: .8; background: none; border: 0; border-bottom: 2px solid transparent; padding: 2px 16px 0; cursor: pointer; }

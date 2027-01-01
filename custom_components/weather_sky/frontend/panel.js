@@ -210,6 +210,7 @@ class WeatherSkyPanel extends HTMLElement {
         <input type="date" aria-label="Day" value="${today()}">
         <select aria-label="Weather">${Object.entries(NAMES).map(([s, n]) => `<option value="${s}" ${s === pick ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <button class="action">Play the day</button>
+        <select class="speed" aria-label="Playing speed"><option value="1">×1</option><option value="2">×2</option><option value="3">×3</option></select>
         <input type="range" aria-label="Time of day" min="0" max="1439" step="5" value="${now.getHours() * 60 + now.getMinutes()}">
       </div><div class="muted"></div></div>
       <div class="muted">Every condition Home Assistant can report. Tap one to try it above.</div><div class="grid"></div>`;
@@ -218,6 +219,7 @@ class WeatherSkyPanel extends HTMLElement {
     const range = main.querySelector('input[type=range]');
     const select = main.querySelector('select');
     const play = main.querySelector('.action');
+    const speed = main.querySelector('.speed');
     let el;
     const draw = () => {
       const day = date.value || today();
@@ -236,7 +238,7 @@ class WeatherSkyPanel extends HTMLElement {
       if (this._timer) { this._stop(); return; }
       play.textContent = 'Pause';
       this._play = play;
-      this._timer = setInterval(() => { range.value = (Number(range.value) + 5) % 1440; draw(); }, 80);
+      this._timer = setInterval(() => { range.value = (Number(range.value) + 5 * speed.value) % 1440; draw(); }, 80);
     });
     draw();
   }

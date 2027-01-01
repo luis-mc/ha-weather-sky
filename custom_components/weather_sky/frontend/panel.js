@@ -1,5 +1,5 @@
-// The Weather Sky page in the sidebar: what the sky shows now, every weather, a day simulator,
-// where the data comes from, and the settings (administrators).
+// The Weather Sky page in the sidebar: what the sky shows now and where that comes from, a simulator
+// with a sample of every weather, and the settings (administrators).
 import { sky } from './sky.js';
 
 const NAMES = {
@@ -13,7 +13,7 @@ const DRAWS = {
   'lightning-rainy': 'Strikes and rain', snowy: 'Falling snow', 'snowy-rainy': 'Rain and snow together', hail: 'Hailstones',
   windy: 'Gusts and leaves', 'windy-variant': 'Gusts, leaves and fast clouds', exceptional: 'A warning glow',
 };
-const TABS = [['now', 'Now'], ['types', 'Weather types'], ['sim', 'Simulator'], ['data', 'Data'], ['settings', 'Settings']];
+const TABS = [['now', 'Now'], ['sim', 'Simulator'], ['settings', 'Settings']];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const clock = (ms) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -116,7 +116,7 @@ class WeatherSkyPanel extends HTMLElement {
       const tab = e.target.closest('button[data-tab]');
       if (tab) { this._open(tab.dataset.tab); return; }
       const sample = e.target.closest('[data-sample]');
-      if (sample) { this._picked = sample.dataset.sample; this._open('sim'); }
+      if (sample) this._try?.(sample.dataset.sample);
     });
     this._listen();
     this._open('now');
@@ -129,11 +129,12 @@ class WeatherSkyPanel extends HTMLElement {
     for (const b of this.shadowRoot.querySelectorAll('button[data-tab]')) b.setAttribute('aria-selected', b.dataset.tab === tab);
     const main = this.shadowRoot.querySelector('main');
     main.replaceChildren();
-    ({ now: () => this._nowPage(main), types: () => this._types(main), sim: () => this._sim(main), data: () => this._data(main), settings: () => this._settingsPage(main) })[tab]();
+    ({ now: () => this._nowPage(main), sim: () => this._sim(main), settings: () => this._settingsPage(main) })[tab]();
   }
 
   _nowPage(main) {
     main.innerHTML = '<div class="view"><div class="caption"></div></div><div class="box"><h3>What is happening</h3><dl></dl></div>';
+    main.insertAdjacentHTML('beforeend', this._sources());
     this._preview = null;
     this._now();
   }
@@ -178,29 +179,18 @@ class WeatherSkyPanel extends HTMLElement {
     if (list._html !== html) list.innerHTML = list._html = html;
   }
 
-  _types(main) {
-    main.innerHTML = '<div class="muted">Every condition Home Assistant can report, as the sky draws it. Tap one to try it at any hour.</div><div class="grid"></div>';
-    const grid = main.querySelector('.grid');
-    for (const [state, title] of Object.entries(NAMES)) {
-      const tile = document.createElement('button');
-      tile.className = 'view';
-      tile.dataset.sample = state;
-      tile.innerHTML = `<div class="caption"><b>${title}</b>${DRAWS[state]}</div>`;
-      tile.prepend(scene(this._hass, state, moment(today(), (state === 'clear-night' ? 23 : 13) * 60)));
-      grid.append(tile);
-    }
-  }
-
   _sim(main) {
     const now = new Date();
-    const pick = this._picked || 'partlycloudy';
+    const pick = 'partlycloudy';
     main.innerHTML = `<div class="view"><div class="caption"></div></div>
       <div class="box"><div class="controls">
         <input type="date" aria-label="Day" value="${today()}">
         <select aria-label="Weather">${Object.entries(NAMES).map(([s, n]) => `<option value="${s}" ${s === pick ? 'selected' : ''}>${n}</option>`).join('')}</select>
         <button class="action">Play the day</button>
         <input type="range" aria-label="Time of day" min="0" max="1439" step="5" value="${now.getHours() * 60 + now.getMinutes()}">
-      </div><div class="muted"></div></div>`;
+      </div><div class="muted"></div></div>
+      <div class="muted">Every condition Home Assistant can report. Tap one to try it above.</div><div class="grid"></div>`;
+    this._samples(main.querySelector('.grid'));
     const date = main.querySelector('input[type=date]');
     const range = main.querySelector('input[type=range]');
     const select = main.querySelector('select');
@@ -217,7 +207,8 @@ class WeatherSkyPanel extends HTMLElement {
     };
     range.addEventListener('input', () => { this._stop(); draw(); });
     date.addEventListener('change', draw);
-    select.addEventListener('change', () => { this._picked = select.value; draw(); });
+    select.addEventListener('change', draw);
+    this._try = (state) => { select.value = state; draw(); main.querySelector('.view').scrollIntoView({ behavior: 'smooth' }); };
     play.addEventListener('click', () => {
       if (this._timer) { this._stop(); return; }
       play.textContent = 'Pause';
@@ -233,13 +224,23 @@ class WeatherSkyPanel extends HTMLElement {
     if (this._play) this._play.textContent = 'Play the day';
   }
 
-  _data(main) {
+  _samples(grid) {
+    for (const [state, title] of Object.entries(NAMES)) {
+      const tile = document.createElement('button');
+      tile.className = 'view';
+      tile.dataset.sample = state;
+      tile.innerHTML = `<div class="caption"><b>${title}</b>${DRAWS[state]}</div>`;
+      tile.prepend(scene(this._hass, state, moment(today(), (state === 'clear-night' ? 23 : 13) * 60)));
+      grid.append(tile);
+    }
+  }
+
+  _sources() {
     const c = this._hass.config;
-    main.innerHTML = `<div class="box"><h3>Weather</h3><p>From the weather entity chosen in Settings. Its integration (for example Met.no) fetches the forecast; Weather Sky only reads the current condition and asks no service of its own.</p>
-        <p>If that entity is unavailable or missing, the sky shows only the sun, moon and stars, and after 15 minutes a repair notice says so.</p></div>
-      <div class="box"><h3>Sun, moon and stars</h3><p>Worked out in your browser from the time and your home's location (${esc(c.latitude?.toFixed(2))}, ${esc(c.longitude?.toFixed(2))}, set under Settings > System > General). Positions are good to about a degree. The moon shows its real phase; the stars are decoration.</p></div>
-      <div class="box"><h3>Colours</h3><p>The sky's colour follows the sun's height, with warmer mornings and evenings, and turns grey as the condition gets cloudier.</p></div>
-      <div class="box"><h3>Privacy</h3><p>Nothing leaves your Home Assistant.</p></div>`;
+    return `<div class="box"><h3>Where it comes from</h3>
+      <p><b>Weather:</b> the entity chosen in Settings. Its integration (for example Met.no) fetches the forecast; Weather Sky only reads the current condition. If it is unavailable or missing, the sky shows only the sun, moon and stars, and after 15 minutes a repair notice says so.</p>
+      <p><b>Sun and moon:</b> worked out in your browser from the time and your home's location (${esc(c.latitude?.toFixed(2))}, ${esc(c.longitude?.toFixed(2))}, set under Settings > System > General), to about a degree. The moon shows its real phase; the stars are decoration.</p>
+      <p><b>Colours:</b> they follow the sun's height and turn grey as it gets cloudier. Nothing leaves your Home Assistant.</p></div>`;
   }
 
   _settingsPage(main) {

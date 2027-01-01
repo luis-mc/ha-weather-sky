@@ -124,7 +124,7 @@ class WeatherSkyPanel extends HTMLElement {
       /* The controls stay in reach while the cards scroll. */
       .bar { position: sticky; top: calc(var(--header-height, 56px) + var(--safe-area-inset-top, 0px)); z-index: 3; background: var(--card-background-color); }
       .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-      .grid .view { height: 150px; content-visibility: auto; contain-intrinsic-size: 150px 150px; }
+      .grid .view { height: auto; aspect-ratio: 1280 / 800; content-visibility: auto; contain-intrinsic-size: auto 180px auto 113px; }
       .grid .caption { left: 8px; right: 8px; bottom: 6px; font-size: 12px; line-height: 1.3; }
       .grid .caption b { font-size: 15px; }
       .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

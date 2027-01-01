@@ -2,7 +2,8 @@
 // and below everything else. It stays while you move between pages, so there is nothing to look for.
 import './sky.js';
 
-const VERSION = '0.3.1';
+// The folder this file is served from carries the version.
+const VERSION = new URL(import.meta.url).pathname.split('/').at(-2);
 const NO_PAGE_BACKGROUND = 'partial-panel-resolver::before{display:none!important}';
 
 const layer = document.createElement('div');

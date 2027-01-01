@@ -4,17 +4,30 @@ import './sky.js';
 
 const LAYER = 'weather-sky-layer';
 
-// Every dashboard view on screen. The search stops at a view: its cards are not ours to walk.
-const views = (node, found = []) => {
-  if (node.tagName === 'HUI-VIEW') found.push(node);
-  else for (const child of [...(node.shadowRoot?.children || []), ...node.children]) views(child, found);
+// Where the sky goes on screen: before each dashboard view, and inside each sidebar page a plugin brings.
+// The search stops there: what is in them is not ours to walk.
+const pages = (node, found = []) => {
+  if (node.tagName === 'HUI-VIEW') {
+    found.push({ holder: node.parentNode, before: node, watch: node });
+    return found;
+  }
+  if (node.tagName === 'HA-PANEL-CUSTOM') {
+    for (const panel of node.children) {
+      if (!panel.shadowRoot) continue;
+      // The page's own background is on the page itself: keep the sky above it, under its content.
+      panel.style.isolation = 'isolate';
+      found.push({ holder: panel.shadowRoot, before: panel.shadowRoot.firstChild, watch: panel });
+    }
+    return found;
+  }
+  for (const child of [...(node.shadowRoot?.children || []), ...node.children]) pages(child, found);
   return found;
 };
 
 let config = null; // { entity, strength } from the integration, null until it answers
 
 function place(layer) {
-  const box = layer.parentElement?.getBoundingClientRect();
+  const box = (layer.parentElement || layer.getRootNode().host)?.getBoundingClientRect();
   if (!box) return;
   Object.assign(layer.style, {
     left: `${Math.max(box.left, 0)}px`,
@@ -26,8 +39,7 @@ function place(layer) {
 function draw() {
   const app = document.querySelector('home-assistant');
   if (!app?.hass || !config) return;
-  for (const view of views(app)) {
-    const holder = view.parentNode;
+  for (const { holder, before, watch } of pages(app)) {
     let layer = [...holder.children].find((c) => c.localName === LAYER);
     if (!config.strength) {
       layer?.remove();
@@ -37,9 +49,9 @@ function draw() {
       layer = document.createElement(LAYER);
       layer.style.cssText = 'display:block;position:fixed;bottom:0;z-index:-1;pointer-events:none';
       layer.append(document.createElement('weather-sky-bg'));
-      // Before the view: after the theme's background, and the view stays the last child.
-      holder.insertBefore(layer, view);
-      new ResizeObserver(() => place(layer)).observe(view);
+      // Before the content: after the theme's background, and a view stays the last child.
+      holder.insertBefore(layer, before);
+      new ResizeObserver(() => place(layer)).observe(watch);
     }
     layer.style.opacity = config.strength / 100;
     place(layer);
@@ -62,7 +74,21 @@ async function start() {
     config = message;
     draw();
   }, { type: 'weather_sky/subscribe' });
-  // Home Assistant builds views as you move around and gives no event for it.
+  // Home Assistant builds pages as you move around and says nothing when one is ready: after each
+  // move, look at every frame for a moment, so the sky is there with the page.
+  let until = 0;
+  const chase = () => {
+    draw();
+    if (performance.now() < until) requestAnimationFrame(chase);
+  };
+  const moved = () => {
+    const running = performance.now() < until;
+    until = performance.now() + 1500;
+    if (!running) requestAnimationFrame(chase);
+  };
+  window.addEventListener('location-changed', moved);
+  window.addEventListener('popstate', moved);
+  moved();
   setInterval(draw, 1000);
   window.addEventListener('resize', draw);
 }

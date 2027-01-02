@@ -131,7 +131,7 @@ function cloud(k, count, o, c, speed) {
 
 const FX = {
   // A slanted drop travels along its own slant; with wind, some start off the left edge to fill it.
-  rain: (count, o = 0.5, speed = 1, len = 30, slant = 0) => many(Math.round(count * (1 + slant / 60)), () => bit(`left:${rnd(-slant * 1.5, 104).toFixed(1)}%;top:-60px;width:2px;height:${rnd(len - 10, len + 10).toFixed(0)}px;rotate:${-slant}deg;--x:${(Math.tan(slant * RAD) * 1000).toFixed(0)}px;background:linear-gradient(transparent,rgba(190,225,255,${o}));${run('fall', rnd(0.8, 1.4) * speed)}`)),
+  rain: (count, o = 0.5, speed = 1, len = 30, slant = 0) => many(Math.round(count * (1 + slant / 60)), () => bit(`left:${rnd(-slant * 1.5, 104).toFixed(1)}%;top:-60px;width:2px;height:${rnd(len - 10, len + 10).toFixed(0)}px;rotate:${-slant}deg;--k:${Math.tan(slant * RAD).toFixed(3)};background:linear-gradient(transparent,rgba(190,225,255,${o}));${run('fall', rnd(0.8, 1.4) * speed)}`)),
   snow: (count, wind) => many(Math.round(count * (1 + wind / 4)), () => { const s = rnd(3, 9).toFixed(0); return bit(`left:${rnd(-wind * 30, 99).toFixed(1)}%;top:-14px;width:${s}px;height:${s}px;border-radius:50%;background:#fff;opacity:.85;--x:${[0, 140, 420, 800][wind]}px;${run('snow', rnd(9, 18))}`); }),
   hail: (count, wind) => many(Math.round(count * (1 + wind / 6)), () => bit(`left:${rnd(-wind * 20, 99).toFixed(1)}%;top:-14px;width:8px;height:8px;border-radius:50%;background:#e8f4ff;box-shadow:0 0 5px #bfe0ff;--x:${[0, 140, 360, 650][wind]}px;${run('fall', rnd(0.8, 1.2), 'cubic-bezier(.5,0,1,1)')}`)),
   // Puffy clouds in rows from top to bottom: far ones small and slow, near ones bigger.
@@ -208,8 +208,9 @@ const FX_CSS = `
 .fx i{position:absolute;display:block}
 .fx.mirror{scale:-1 1}
 .haze{position:absolute;inset:0;-webkit-mask:linear-gradient(rgba(0,0,0,.75),#000 70%);mask:linear-gradient(rgba(0,0,0,.75),#000 70%)}
-@keyframes fall{to{translate:var(--x,0px) 1000px}}
-@keyframes snow{33%{translate:calc(24px + var(--x,0px) * .33) 320px}66%{translate:calc(var(--x,0px) * .66 - 18px) 640px}to{translate:calc(12px + var(--x,0px)) 960px}}
+/* Down the whole sky, however tall: at least 1000px, which keeps small previews as they were. */
+@keyframes fall{to{translate:var(--x,calc(max(1000px,100cqh + 80px) * var(--k,0))) max(1000px,100cqh + 80px)}}
+@keyframes snow{33%{translate:calc(24px + var(--x,0px) * .33) calc(max(960px,100cqh + 40px) / 3)}66%{translate:calc(var(--x,0px) * .66 - 18px) calc(max(960px,100cqh + 40px) * 2 / 3)}to{translate:calc(12px + var(--x,0px)) max(960px,100cqh + 40px)}}
 @keyframes sail{to{translate:155cqw 0}}
 @keyframes twinkle{50%{opacity:.15}}
 @keyframes alarm{50%{opacity:.2}}
@@ -266,7 +267,7 @@ class WeatherSkyBg extends HTMLElement {
     const time = this.time ?? Date.now();
     const { sun, moon } = sky(time, lat, lon);
     if (!this.shadowRoot) {
-      this.attachShadow({ mode: 'open' }).innerHTML = `<style>${FX_CSS}:host{position:absolute;inset:0;display:block;container-type:inline-size;pointer-events:none}</style>` +
+      this.attachShadow({ mode: 'open' }).innerHTML = `<style>${FX_CSS}:host{position:absolute;inset:0;display:block;container-type:size;pointer-events:none}</style>` +
         `<div class="sky"><div class="stars">${STARS}</div><div class="sun"></div><div class="moon"></div><div class="glow"></div><div class="haze"></div><div class="fx" aria-hidden="true"></div></div>`;
     }
     const $ = (c) => this.shadowRoot.querySelector(`.${c}`);
